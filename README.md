@@ -171,6 +171,18 @@ sql`SELECT * FROM IDENTIFIER(${name})`; // bind() sends the name as a bound valu
 - `identifier(name | names)` double-quotes each part (a literal `"` is doubled). It is case-sensitive and never splits on `.`. Unquoted names fold to upper case in Snowflake, so `identifier('t')` does not match a table created as `t`. Parts must be non-empty, free of NUL and at most 255 characters.
 - `bareIdentifier(name)` emits the name unquoted after validating `/^[A-Za-z_][A-Za-z0-9_$]*$/` (at most 255 characters).
 - `IDENTIFIER(${name})` binds the name as a value; use it when the name comes from a variable and should resolve like an unquoted one.
+- With the session parameter `QUOTED_IDENTIFIERS_IGNORE_CASE = TRUE`, Snowflake treats quoted identifiers as case-insensitive, so `identifier('t')` then matches `T` too.
+
+#### `LIKE` patterns
+
+A bound value is never SQL, but inside `LIKE` / `ILIKE` its `%` and `_` are still wildcards. `escapeLike(value, escapeChar = '\\')` escapes them (and the escape character) so user input matches literally. It returns a plain string to pass as a value; write the matching `ESCAPE` clause.
+
+```js
+import { bind, escapeLike } from '@ziptie-soft/sql-template-tag/snowflake';
+
+const pattern = '%' + escapeLike(term, '^') + '%';
+bind(sql`SELECT * FROM t WHERE name ILIKE ${pattern} ESCAPE '^'`);
+```
 
 #### Variants
 
@@ -204,7 +216,7 @@ bind(
 
 #### Dates, binary and `coerce`
 
-- A `Date` binds as an ISO-8601 UTC string (`'2024-01-02T03:04:05.678Z'`) and inlines as the same quoted text. An invalid date, or a year outside 0–9999, throws. Cast where the context does not imply a type, for example `CAST(${date} AS TIMESTAMP_TZ)`.
+- A `Date` binds as an ISO-8601 UTC string (`'2024-01-02T03:04:05.678Z'`) and inlines as the same quoted text. An invalid date, or a year outside 0–9999, throws. Cast where the context does not imply a type, for example `CAST(${date} AS TIMESTAMP_TZ)`. Casting to `TIMESTAMP_NTZ` keeps the UTC wall-clock time and drops the offset; for a `DATE` column, pass `YYYY-MM-DD` text or cast with `TO_DATE`.
 - A `Uint8Array` (or `Buffer`) binds as hex text behind `TO_BINARY(?, 'HEX')` and inlines as `TO_BINARY('…', 'HEX')`.
 - A `bigint` binds as decimal digits; numbers must be finite and, if integers, safe (use `bigint` otherwise).
 - Arrays, objects, `undefined`, symbols and functions throw. Use `join()`, `variant()` or `coerce`.
