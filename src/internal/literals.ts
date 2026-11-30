@@ -20,8 +20,11 @@ export const Kind = {
  */
 export type Kind = (typeof Kind)[keyof typeof Kind];
 
-/** Structural view of a `Sql` instance (a structured clone qualifies). */
-type QueryShape = {
+/** Structural view of a `Sql` instance (a structured clone qualifies).
+ *
+ * @internal
+ */
+export type QueryShape = {
   readonly strings: readonly string[];
   readonly values: readonly unknown[];
 };
@@ -400,38 +403,62 @@ export function assertBareIdentifier(
   return name;
 }
 
-/** Validate the structural shape expected by dialect renderers.
+function allocate<T>(length: number): T[] {
+  // oxlint-disable-next-line unicorn/no-new-array -- preallocated, filled by the caller
+  return new Array<T>(length);
+}
+
+/** Validate the structural shape expected by dialect renderers and return a private copy.
+ *
+ * Every property, length and element of the input is read exactly once, and the renderers
+ * work on the returned plain arrays only. What was validated is therefore what gets rendered,
+ * whatever the input does on later reads (accessors, a Proxy, a `coerce` hook that changes
+ * the query).
  *
  * @internal
  */
-export function assertShape(query: QueryShape, dialect: Dialect): void {
-  const reason = shapeError(query);
-  if (reason !== undefined) {
-    throw new SqlDialectError(dialect, reason);
-  }
-}
-
-function shapeError(query: QueryShape): string | undefined {
+export function assertShape(query: QueryShape, dialect: Dialect): QueryShape {
   if (typeof query !== 'object' || query === null) {
-    return 'query must be an object';
+    throw new SqlDialectError(dialect, 'query must be an object');
   }
 
-  const { strings, values } = query;
-  if (!Array.isArray(strings) || !Array.isArray(values)) {
-    return 'query strings and values must be arrays';
+  const source: { readonly strings: unknown; readonly values: unknown } = query;
+  const sourceStrings = source.strings;
+  const sourceValues = source.values;
+  if (!Array.isArray(sourceStrings) || !Array.isArray(sourceValues)) {
+    throw new SqlDialectError(
+      dialect,
+      'query strings and values must be arrays',
+    );
   }
 
-  if (strings.length !== values.length + 1) {
-    return 'query strings and values have inconsistent lengths';
+  const count = sourceValues.length;
+  if (sourceStrings.length !== count + 1) {
+    throw new SqlDialectError(
+      dialect,
+      'query strings and values have inconsistent lengths',
+    );
   }
 
-  for (let i = 0; i < strings.length; i++) {
-    if (typeof strings[i] !== 'string') {
-      return 'query strings must contain only strings';
+  const strings = allocate<string>(count + 1);
+  const values = allocate<unknown>(count);
+  for (let i = 0; i <= count; i++) {
+    const chunk: unknown = sourceStrings[i];
+    if (typeof chunk !== 'string') {
+      throw new SqlDialectError(
+        dialect,
+        'query strings must contain only strings',
+      );
     }
+
+    strings[i] = chunk;
   }
 
-  return undefined;
+  for (let i = 0; i < count; i++) {
+    values[i] = sourceValues[i];
+  }
+
+  return { strings, values };
 }
 
 function createCharacterTable(characters: string): Uint8Array {

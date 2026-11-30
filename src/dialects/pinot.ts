@@ -103,8 +103,8 @@ function readOptions(options: PinotInlineOptions | undefined): {
  */
 export function inline(query: Sql, options?: PinotInlineOptions): string {
   const { render, coerce } = readOptions(options);
-  checkQuery(query, PINOT_LEXER);
-  return renderInline(query, coerce, render);
+  const checked = checkQuery(query, PINOT_LEXER);
+  return renderInline(checked, coerce, render);
 }
 
 /** A double-quoted, case-sensitive identifier: `"a"` or, for a list, `"a"."b"`.

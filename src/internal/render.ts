@@ -15,6 +15,7 @@ import {
   Kind,
   needsSpaceAfter,
   needsSpaceBefore,
+  type QueryShape,
 } from './literals.js';
 
 /** Maps a custom value (Luxon, Temporal, …) to a supported one before classification.
@@ -68,11 +69,15 @@ export function applyCoerce(
 
 /** Structural check plus lexical context guard: the common prologue of every renderer.
  *
+ * Returns a private copy of the query's chunks and values. Render from that copy, never from
+ * `query` again, so that the text that was checked is the text that is rendered.
+ *
  * @internal
  */
-export function checkQuery(query: Sql, lexer: LexerConfig): void {
-  assertShape(query, lexer.dialect);
-  assertValueBoundaries(query.strings, lexer);
+export function checkQuery(query: Sql, lexer: LexerConfig): QueryShape {
+  const checked = assertShape(query, lexer.dialect);
+  assertValueBoundaries(checked.strings, lexer);
+  return checked;
 }
 
 /** Renders one classified-and-validated value as SQL literal text.
@@ -124,13 +129,13 @@ export function literalRenderer(
 /** Render a query to one string with every value inlined as a literal.
  *
  * One linear pass. A space is inserted where a literal would otherwise fuse with adjacent
- * template text (`a-${-1}`, `X${'41'}`); everything else is copied byte for byte. The caller
- * has already validated the query with {@link checkQuery}.
+ * template text (`a-${-1}`, `X${'41'}`); everything else is copied byte for byte. `query` is
+ * the validated copy returned by {@link checkQuery}.
  *
  * @internal
  */
 export function renderInline(
-  query: Sql,
+  query: QueryShape,
   coerce: Coerce | undefined,
   renderLiteral: LiteralRenderer,
 ): string {

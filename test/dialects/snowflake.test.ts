@@ -731,6 +731,55 @@ void describe('snowflake structural checks', async () => {
     assert.deepStrictEqual(bind(query), bind(query));
   });
 
+  await it('renders the chunks it checked when the query changes between reads', () => {
+    const first = sql`SELECT ${'a'}, ${1}`;
+    const later = sql`SELECT '${'a'}', '${1}'`;
+    for (const render of [bind, inline]) {
+      let reads = 0;
+      const query = {
+        get strings(): string[] {
+          return reads++ === 0 ? first.strings : later.strings;
+        },
+        get values(): unknown[] {
+          return reads++ === 1 ? first.values : [];
+        },
+      };
+      assert.deepStrictEqual(render(query as never), render(first));
+      assert.strictEqual(reads, 2);
+    }
+  });
+
+  await it('reads each value once', () => {
+    const reads = new Map<PropertyKey, number>();
+    const values = new Proxy(['a', 1], {
+      get(target, key, receiver): unknown {
+        const seen = reads.get(key) ?? 0;
+        reads.set(key, seen + 1);
+        return seen === 0 ? Reflect.get(target, key, receiver) : rows([[1]]);
+      },
+    });
+    const query = { strings: ['SELECT ', ', ', ''], values };
+    assert.deepStrictEqual(bind(query as never), {
+      sqlText: 'SELECT ?, ?',
+      binds: ['a', 1],
+    });
+    assert.deepStrictEqual([...reads.values()], [1, 1, 1]);
+  });
+
+  await it('is unaffected by a coerce hook that changes the query', () => {
+    for (const render of [bind, inline]) {
+      const query = sql`SELECT ${'a'}, ${'b'} FROM t`;
+      const expected = render(query);
+      const coerce = (value: unknown): unknown => {
+        query.strings[1] = " ' ";
+        query.strings[2] = " ' ";
+        query.values[1] = 'changed';
+        return value;
+      };
+      assert.deepStrictEqual(render(query, { coerce }), expected);
+    }
+  });
+
   await it('leaves core getters untouched on helper fragments', () => {
     const fragment = sql`SELECT ${identifier('a')} FROM t WHERE b = ${1} AND c = ${variant({ k: 1 })}`;
     assert.deepStrictEqual(fragment.inspect(), {

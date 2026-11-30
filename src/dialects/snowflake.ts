@@ -206,19 +206,19 @@ export function bind(
   options?: SnowflakeOptions,
 ): SnowflakeStatement {
   const coerce = readCoerce(options, 'snowflake');
-  checkQuery(query, SNOWFLAKE_BIND_LEXER);
-  const { strings, values } = query;
+  const { strings, values } = checkQuery(query, SNOWFLAKE_BIND_LEXER);
 
   let sqlText = strings[0] as string;
   const binds = allocate<SnowflakeBind>(values.length);
   for (let i = 0; i < values.length; i++) {
     // Checked before `coerce`, which must never see (or replace) the private marker.
-    const marked = RowsBind.rowsOf(values[i]);
+    const source = values[i];
+    const marked = RowsBind.rowsOf(source);
     if (marked !== undefined) {
       return bindRows(marked, strings, values.length, i, coerce);
     }
 
-    const value = applyCoerce(coerce, values[i]);
+    const value = applyCoerce(coerce, source);
     const kind = classify(value, 'snowflake', i);
     binds[i] = toBind(value, kind);
     sqlText +=
@@ -262,8 +262,8 @@ function renderLiteral(value: unknown, index: number): string {
  */
 export function inline(query: Sql, options?: SnowflakeOptions): string {
   const coerce = readCoerce(options, 'snowflake');
-  checkQuery(query, SNOWFLAKE_INLINE_LEXER);
-  return renderInline(query, coerce, renderLiteral);
+  const checked = checkQuery(query, SNOWFLAKE_INLINE_LEXER);
+  return renderInline(checked, coerce, renderLiteral);
 }
 
 /** A double-quoted, case-sensitive identifier: `"A"` or, for a list, `"DB"."S"."T"`.

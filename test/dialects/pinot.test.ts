@@ -733,6 +733,46 @@ void describe('pinot structural checks', async () => {
     inline(sql`${1},${2},${3}`, { coerce });
     assert.strictEqual(calls, 3);
   });
+
+  await it('renders the chunks it checked when the query changes between reads', () => {
+    const first = sql`SELECT ${'a'}, ${1}`;
+    const later = sql`SELECT '${'a'}', '${1}'`;
+    let reads = 0;
+    const query = {
+      get strings(): string[] {
+        return reads++ === 0 ? first.strings : later.strings;
+      },
+      values: first.values,
+    };
+    assert.strictEqual(inline(query as never), "SELECT 'a', 1");
+    assert.strictEqual(reads, 1);
+
+    const chunkReads = new Map<PropertyKey, number>();
+    const strings = new Proxy(first.strings, {
+      get(target, key, receiver): unknown {
+        const seen = chunkReads.get(key) ?? 0;
+        chunkReads.set(key, seen + 1);
+        return seen === 0 || key === 'length'
+          ? Reflect.get(target, key, receiver)
+          : "'";
+      },
+    });
+    assert.strictEqual(
+      inline({ strings, values: first.values } as never),
+      "SELECT 'a', 1",
+    );
+  });
+
+  await it('is unaffected by a coerce hook that changes the query', () => {
+    const query = sql`SELECT ${'a'}, ${'b'} FROM t`;
+    const coerce = (value: unknown): unknown => {
+      query.strings[1] = " ' ";
+      query.strings[2] = " ' ";
+      query.values[1] = 'changed';
+      return value;
+    };
+    assert.strictEqual(inline(query, { coerce }), "SELECT 'a', 'b' FROM t");
+  });
 });
 
 void describe('pinot-noir contract scenarios', async () => {
