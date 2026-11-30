@@ -283,6 +283,54 @@ void describe('assertShape', async () => {
     assertShape(cloned, 'pinot');
   });
 
+  await it('returns a plain copy of the chunks and values', () => {
+    const query = sql`a ${1} b ${'x'}`;
+    const checked = assertShape(query, 'pinot');
+    assert.deepStrictEqual(checked, {
+      strings: ['a ', ' b ', ''],
+      values: [1, 'x'],
+    });
+    assert.notStrictEqual(checked.strings, query.strings);
+    assert.notStrictEqual(checked.values, query.values);
+    query.strings[0] = 'changed';
+    query.values[0] = 2;
+    assert.deepStrictEqual(checked.strings, ['a ', ' b ', '']);
+    assert.deepStrictEqual(checked.values, [1, 'x']);
+  });
+
+  await it('reads every property, length and element exactly once', () => {
+    const reads = new Map<string, number>();
+    const counting = <T extends object>(name: string, target: T): T =>
+      new Proxy(target, {
+        get(object, key, receiver): unknown {
+          const id = `${name}.${String(key)}`;
+          reads.set(id, (reads.get(id) ?? 0) + 1);
+          return Reflect.get(object, key, receiver);
+        },
+      });
+    const query = counting('query', {
+      strings: counting('strings', ['a ', ' b ', '']),
+      values: counting('values', [1, 'x']),
+    });
+    const checked = assertShape(query, 'snowflake');
+    assert.deepStrictEqual(checked, {
+      strings: ['a ', ' b ', ''],
+      values: [1, 'x'],
+    });
+    assert.ok(reads.size > 0);
+    assert.deepStrictEqual(
+      [...reads].filter(([, count]) => count !== 1),
+      [],
+    );
+  });
+
+  await it('keeps holes in the values as undefined', () => {
+    const values: unknown[] = [];
+    values.length = 1;
+    const checked = assertShape({ strings: ['a', 'b'], values }, 'pinot');
+    assert.deepStrictEqual(checked.values, [undefined]);
+  });
+
   await it('rejects invalid structural data', () => {
     const invalid = [
       null,
