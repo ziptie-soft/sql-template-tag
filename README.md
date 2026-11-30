@@ -148,7 +148,7 @@ bind(sql`SELECT ${1}, ${'x'}`); //=> { sqlText: "SELECT ?, ?", binds: [1, "x"] }
 inline(sql`SELECT ${"it's"}, ${'a\\b'}`); //=> "SELECT 'it''s', 'a\\\\b'"
 ```
 
-A bare `?` in the template text makes `bind` throw (it would be mistaken for a placeholder); `'?'` inside a string literal is fine, and `inline` allows both.
+A bare `?` or a numbered `:1` in the template text makes `bind` throw (it would be mistaken for a placeholder); `'?'` inside a string literal is fine, as are `::` casts and `v:key` paths, and `inline` allows all of them.
 
 #### Never use `.text` with Snowflake
 
@@ -313,7 +313,8 @@ inline(sql`WHERE ts > ${date}`, { dateStyle: 'timestamp' });
 
 Both dialects share one set of guarantees:
 
-- **Lexical context guard.** Before rendering, the template text is scanned once, in linear time, for string literals, quoted identifiers, backtick identifiers, comments (`--`, `/* */` with nesting and, for Snowflake, `//`) and Snowflake `$$…$$` strings. A value that sits inside any of them throws, as does a context left open at the end (a trailing line comment is allowed). `'it\'s ${v}'` is caught in Snowflake, where `\'` does not close the string.
+- **Lexical context guard.** Before rendering, the template text is scanned once, in linear time, for string literals, quoted identifiers, backtick identifiers, comments (`--`, `//` and `/* */`, which ends at its first `*/`) and Snowflake `$$…$$` strings. A value that sits inside any of them throws, as does a context left open at the end (a trailing line comment is allowed). `'it\'s ${v}'` is caught in Snowflake, where `\'` does not close the string.
+- **Ambiguous text is rejected, not guessed at.** Template text that SQL tokenizers read differently throws an `ambiguous …` error that names the chunk: a `/*` inside a block comment, a carriage return on its own inside a line comment, a `$$` directly after a digit or another `$$…$$` string, a quote or comment opener after an unquoted `scheme://` on the same line and, for Pinot, `/***/`, a backslash in an `E'…'` string and a `/*+ … */` hint that holds a backslash, a comment opener or a quoted `*/`. Rewrite the text (for example, quote the URL or add a space) to resolve it.
 - **Token-fusion guard.** An inlined literal never merges with the text around it into a different token: a space is inserted when needed (`a-${-1}`, `X${'41'}`).
 - **Unsupported values throw.** `undefined`, arrays, plain objects, symbols, functions, `NaN`/`Infinity`, unsafe integers and invalid dates throw `SqlDialectError`, a `TypeError` subclass with `dialect`, `reason` and `index` (the position of the offending value; `undefined` for a template-level error). Nothing is silently stringified, and a `coerce` result goes through the same checks.
 - **Intrinsic-based reads.** `Date` and `Uint8Array` values are read through intrinsics captured at load time, so they work across realms (`vm`, jest) and cannot be spoofed with `Symbol.toStringTag`, an overridden `toISOString` or a look-alike object.

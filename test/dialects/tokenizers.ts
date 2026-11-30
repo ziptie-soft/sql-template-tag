@@ -2,14 +2,15 @@
  *
  * `tokenizePinot` follows Calcite's `Lex.MYSQL_ANSI` rules as documented in
  * `docs/dialects-blueprint.md`: `'…'` strings with `''` and no backslash escapes, `"…"`
- * identifiers with `""`, `--` and nested `/* *\/` comments, `X'…'` binary literals and the
- * `N'…'` / `U&'…'` prefixed strings. It never throws: anything unclosed becomes an
+ * identifiers with `""`, `--` and `//` line comments that end at LF or CR, `/* *\/` comments
+ * that end at the first closer, `X'…'` binary literals and the `N'…'` / `U&'…'` prefixed
+ * strings. It never throws: anything unclosed becomes an
  * `unterminated` token, so a test can assert on what a hostile value would have turned into.
  *
  * `tokenizeSnowflake` differs as documented there: `'…'` also processes backslash escapes
  * (`\\`, `\'`, `\0`, `\n`, `\t`, `\r`, `\b`, `\f`; any other `\x` decodes to `x`, so an escape
- * can never be mistaken for a closing quote), `$$…$$` strings are verbatim, `//` starts a line
- * comment, and the `N'…'` / `U&'…'` prefixes do not exist.
+ * can never be mistaken for a closing quote), `$$…$$` strings are verbatim, a line comment
+ * ends at LF only, and the `N'…'` / `U&'…'` prefixes do not exist.
  */
 
 export type TokenKind =
@@ -37,7 +38,7 @@ export interface Token {
 interface Flavor {
   /** A backslash escapes the next character inside `'…'` (Snowflake). */
   readonly backslash: boolean;
-  /** Dollar-quoted strings and `//` line comments (Snowflake). */
+  /** Dollar-quoted strings; line comments end at LF only (Snowflake). */
   readonly snowflake: boolean;
 }
 
@@ -176,36 +177,25 @@ function dollarString(sql: string, start: number): Token {
   );
 }
 
-function lineComment(sql: string, start: number): Token {
-  let end = sql.indexOf('\n', start);
-  if (end === -1) {
-    end = sql.length;
+function lineComment(sql: string, start: number, flavor: Flavor): Token {
+  let end = start;
+  while (
+    end < sql.length &&
+    sql[end] !== '\n' &&
+    (flavor.snowflake || sql[end] !== '\r')
+  ) {
+    end++;
   }
 
   return token('comment', sql.slice(start, end));
 }
 
+/** Block comments do not nest: the first closer ends the comment. */
 function blockComment(sql: string, start: number): Token {
-  let depth = 0;
-  let i = start;
-  while (i < sql.length) {
-    const pair = sql.slice(i, i + 2);
-    if (pair === '/*') {
-      depth++;
-      i += 2;
-    } else if (pair === '*/' && depth > 0) {
-      depth--;
-      i += 2;
-      if (depth === 0) {
-        break;
-      }
-    } else {
-      i++;
-    }
-  }
-
-  const text = sql.slice(start, i);
-  return depth === 0 ? token('comment', text) : token('unterminated', text);
+  const close = sql.indexOf('*/', start + 2);
+  return close === -1
+    ? token('unterminated', sql.slice(start))
+    : token('comment', sql.slice(start, close + 2));
 }
 
 function number(sql: string, start: number): Token {
@@ -261,8 +251,8 @@ function scanOpener(
   flavor: Flavor,
 ): Token | undefined {
   const pair = sql.slice(start, start + 2);
-  if (pair === '--' || (flavor.snowflake && pair === '//')) {
-    return lineComment(sql, start);
+  if (pair === '--' || pair === '//') {
+    return lineComment(sql, start, flavor);
   }
 
   if (flavor.snowflake && pair === '$$') {

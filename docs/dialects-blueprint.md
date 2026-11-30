@@ -149,7 +149,9 @@ Composition rules:
 
 ### 4.1 Pipeline (both renderers)
 1. Run `assertShape`, then the lexer.
-   - A value inside `'…'`, `"…"`, a backtick, `--`, `/* */`, `$$…$$` (sf) or `//` (sf), or any unterminated context, throws.
+   - A value inside `'…'`, `"…"`, a backtick, `--`, `//`, `/* */` (ends at its first closer) or `$$…$$` (sf), or any unterminated context, throws.
+   - Template text that tokenizers read differently throws `ambiguous …` (see the README's safety notes for the list).
+   - The renderers work on the private copy returned by `assertShape`, so the checked text is the rendered text.
    - `raw()` text is part of `strings`, so it is lexed too. `${raw("'")}${v}${raw("'")}` throws.
 2. **Token-fusion guard (inline only).** Before an inlined literal, insert one space if the previous emitted character matches `[A-Za-z0-9_$&'".-]`. Blocks: `a-${-1}` → `a--1` comment; `${"a'"}${"b'"}` merging; `X${'41'}`, `N…`, `U&…` prefix capture; `$${1}` → `$1`; `t.${5}` → `t.5`. Other text passes through byte-for-byte.
 3. Classify and render each value. **Unsupported values throw `SqlDialectError` with the value index. Nothing is ever silently stringified.**

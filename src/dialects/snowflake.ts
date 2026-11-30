@@ -192,7 +192,7 @@ function bindRows(
  * `bigint` binds as decimal digits, a `Date` as ISO-8601 UTC text, and a `Uint8Array` as hex
  * behind `TO_BINARY(?, 'HEX')`. Numbers must be finite safe integers or non-integers (use
  * `bigint` for larger ones). Arrays, objects, `undefined`, symbols and functions throw; use
- * `join()`, {@link variant} or `coerce` for those. A bare `?` in the template text throws,
+ * `join()`, {@link variant} or `coerce` for those. A bare `?` or `:1` in the template text throws,
  * as does a value inside a quote or comment. Throws {@link SqlDialectError}; the input is
  * never mutated.
  *
