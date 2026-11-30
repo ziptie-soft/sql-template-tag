@@ -1,3 +1,15 @@
+## [1.1.0](https://github.com/ziptie-soft/sql-template-tag/compare/v1.0.0...v1.1.0) (2026-11-30)
+
+### 🛠 Fixes
+
+* render dialect queries from a validated copy ([d324020](https://github.com/ziptie-soft/sql-template-tag/commit/d3240200765cf26a44b7ffb2fce16610ee594a32))
+* tighten snowflake bare identifier validation ([877ee41](https://github.com/ziptie-soft/sql-template-tag/commit/877ee41011686e70c5471bffb8765ffea4907dfd))
+* tighten the lexical context guard ([80aebb7](https://github.com/ziptie-soft/sql-template-tag/commit/80aebb75b98849c31a5e83eb900eade000c2c421))
+
+### 🚀 Features
+
+* **snowflake:** add escapeLike for literal LIKE/ILIKE patterns ([99fd817](https://github.com/ziptie-soft/sql-template-tag/commit/99fd8178c99ea526158086f40e38963f5b253a09))
+
 ## 1.0.0 (2026-11-28)
 
 ### 🛠 Fixes
