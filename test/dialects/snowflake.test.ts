@@ -6,6 +6,7 @@ import { inline as pinotInline } from '../../src/dialects/pinot.js';
 import {
   bareIdentifier,
   bind,
+  escapeLike,
   identifier,
   inline,
   rows,
@@ -1732,6 +1733,66 @@ void describe('snowflake consumer contract', async () => {
     assert.deepStrictEqual(
       bind(sql`CALL ${bareIdentifier('p')}(${variant(payload)})`),
       { sqlText: 'CALL p(PARSE_JSON(?))', binds: [JSON.stringify(payload)] },
+    );
+  });
+});
+
+void describe('snowflake escapeLike', async () => {
+  await it('escapes wildcards and the escape character', () => {
+    assert.strictEqual(escapeLike('plain'), 'plain');
+    assert.strictEqual(escapeLike(''), '');
+    assert.strictEqual(escapeLike('50%_off\\x'), '50\\%\\_off\\\\x');
+    assert.strictEqual(escapeLike('a^b%c_', '^'), 'a^^b^%c^_');
+    assert.strictEqual(escapeLike('a\\b', '^'), 'a\\b');
+  });
+
+  await it('binds and inlines as a plain value', () => {
+    const pattern = '%' + escapeLike("it's 100%", '^') + '%';
+    assert.deepStrictEqual(
+      bind(sql`SELECT * FROM t WHERE a ILIKE ${pattern} ESCAPE '^'`),
+      {
+        sqlText: "SELECT * FROM t WHERE a ILIKE ? ESCAPE '^'",
+        binds: ["%it's 100^%%"],
+      },
+    );
+    assert.strictEqual(
+      inline(sql`SELECT * FROM t WHERE a LIKE ${escapeLike('a\\_')}`),
+      "SELECT * FROM t WHERE a LIKE 'a\\\\\\\\\\\\_'",
+    );
+  });
+
+  await it('rejects invalid input', () => {
+    for (const escape of ['', '%', '_', "'", '^^']) {
+      throwsAt(() => escapeLike('x', escape), undefined);
+    }
+
+    throwsAt(() => escapeLike(1 as unknown as string), undefined);
+    throwsAt(() => escapeLike('x', 1 as unknown as string), undefined);
+  });
+
+  await it('unescaping restores the input and leaves no bare wildcard', () => {
+    fc.assert(
+      fc.property(
+        fc.string(),
+        fc.constantFrom('\\', '^', '!', '#'),
+        (value, escape) => {
+          const escaped = escapeLike(value, escape);
+          let restored = '';
+          for (let i = 0; i < escaped.length; i++) {
+            const char = escaped[i] as string;
+            assert.notStrictEqual(char, '%');
+            assert.notStrictEqual(char, '_');
+            if (char === escape) {
+              i++;
+              restored += escaped[i] as string;
+            } else {
+              restored += char;
+            }
+          }
+
+          assert.strictEqual(restored, value);
+        },
+      ),
     );
   });
 });

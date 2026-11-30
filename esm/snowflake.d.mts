@@ -6,6 +6,7 @@ export type {
 export {
   bareIdentifier,
   bind,
+  escapeLike,
   identifier,
   inline,
   rows,

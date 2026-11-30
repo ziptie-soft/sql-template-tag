@@ -6,6 +6,7 @@ export const {
   SqlDialectError,
   bareIdentifier,
   bind,
+  escapeLike,
   identifier,
   inline,
   rows,

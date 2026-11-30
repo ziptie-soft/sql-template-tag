@@ -314,6 +314,47 @@ export function variant(value: unknown): Sql {
   return new Sql(['PARSE_JSON(', ')'], [json]);
 }
 
+/** Escape `%`, `_` and the escape character itself so `value` matches literally inside a
+ * `LIKE` / `ILIKE` pattern. Returns a plain string to pass as a value, never SQL text:
+ *
+ * `sql\`WHERE name ILIKE ${'%' + escapeLike(term, '^') + '%'} ESCAPE '^'\``
+ *
+ * `escapeChar` defaults to `\` (Snowflake's default LIKE escape); it must be one character
+ * other than `%`, `_` or `'`. Always write the matching `ESCAPE` clause when it is not `\`.
+ * Throws {@link SqlDialectError} for a non-string value or an invalid escape character.
+ *
+ * @public
+ */
+export function escapeLike(value: string, escapeChar = '\\'): string {
+  if (typeof value !== 'string') {
+    return fail('escapeLike(): value must be a string');
+  }
+
+  if (
+    typeof escapeChar !== 'string' ||
+    escapeChar.length !== 1 ||
+    escapeChar === '%' ||
+    escapeChar === '_' ||
+    escapeChar === "'"
+  ) {
+    return fail(
+      "escapeLike(): escape must be one character other than %, _ or '",
+    );
+  }
+
+  let result = '';
+  let start = 0;
+  for (let i = 0; i < value.length; i++) {
+    const char = value[i];
+    if (char === '%' || char === '_' || char === escapeChar) {
+      result += value.slice(start, i) + escapeChar + char;
+      start = i + 1;
+    }
+  }
+
+  return start === 0 ? value : result + value.slice(start);
+}
+
 function copyRow(
   row: unknown,
   index: number,
