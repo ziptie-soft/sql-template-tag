@@ -408,7 +408,7 @@ function lexerTemplate(): string[] {
 function adversarialInputs(): ReadonlyArray<readonly [string, string]> {
   return [
     ["runs of ''''", "''''".repeat(250_000)],
-    ['runs of /*/*', '/*/*'.repeat(250_000)],
+    ['runs of /**/', '/**/'.repeat(250_000)],
     ['runs of $$$$', '$$$$'.repeat(250_000)],
     ['backslash pairs in a string', `'${'\\\\'.repeat(500_000)}'`],
     ['runs of ----', '----'.repeat(250_000)],

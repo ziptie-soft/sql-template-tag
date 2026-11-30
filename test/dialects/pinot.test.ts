@@ -501,6 +501,28 @@ void describe('pinot context guard', async () => {
     }
   });
 
+  await it('treats a double slash as a line comment', () => {
+    throwsAt(() => inline(sql`SELECT 1 // ${'v'}\n`), 0);
+    assert.strictEqual(
+      inline(sql`SELECT 1 // it's a note\n, ${'v'}`),
+      "SELECT 1 // it's a note\n, 'v'",
+    );
+  });
+
+  await it('rejects template text that tokenizers read differently', () => {
+    const queries: Sql[] = [
+      sql`SELECT /* a /* b */ ${'v'} */ 1`,
+      sql`SELECT 1 -- a\rb\n, ${'v'}`,
+      sql`SELECT /***/ ${'v'}`,
+      sql`SELECT /*+ a('*/') */ ${'v'}`,
+      sql`SELECT E'a\\' ${'v'} ' -- '`,
+      sql`SELECT x://'\n ${'v'} '`,
+    ];
+    for (const query of queries) {
+      throwsAt(() => inline(query), undefined);
+    }
+  });
+
   await it('rejects raw quote wrapping', () => {
     throwsAt(() => inline(sql`${raw("'")}${'v'}${raw("'")}`), 0);
     throwsAt(() => inline(sql`${raw('"')}${'v'}${raw('"')}`), 0);
