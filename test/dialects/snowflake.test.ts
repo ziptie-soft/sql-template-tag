@@ -654,7 +654,16 @@ void describe('snowflake identifiers', async () => {
   });
 
   await it('bareIdentifier validates and emits verbatim', () => {
-    for (const name of ['abc_1', '_x', 'A$', 'a$b$', '_$', 'x'.repeat(255)]) {
+    for (const name of [
+      'abc_1',
+      '_x',
+      'A$',
+      'a$b$',
+      '_$',
+      'x'.repeat(255),
+      'x'.repeat(254) + '$',
+      'a$1$b',
+    ]) {
       assert.strictEqual(bareIdentifier(name).sql, name);
     }
 
@@ -670,7 +679,11 @@ void describe('snowflake identifiers', async () => {
       'a"',
       "a'",
       'a;',
+      'a$$',
+      'a$$b',
+      '_$$$',
       'x'.repeat(256),
+      'x'.repeat(254) + '$$',
     ];
     for (const name of bad) {
       throwsAt(() => bareIdentifier(name), undefined);
