@@ -69,7 +69,8 @@ export interface SnowflakeStatement {
 
 // Identifiers are at most 255 characters (UTF-16 code units here).
 const MAX_IDENTIFIER_LENGTH = 255;
-const BARE_IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_$]{0,254}$/;
+// A `$` may not be followed by another one: `$$` also opens a dollar-quoted string.
+const BARE_IDENTIFIER_PATTERN = /^[A-Za-z_](?:[A-Za-z0-9_]|\$(?!\$)){0,254}$/;
 const BYTES_PLACEHOLDER = "TO_BINARY(?, 'HEX')";
 
 function fail(reason: string): never {
@@ -278,8 +279,8 @@ export function identifier(name: string | readonly string[]): Sql {
   return raw(quoteIdentifier(name, 'snowflake', MAX_IDENTIFIER_LENGTH));
 }
 
-/** An unquoted identifier matching `/^[A-Za-z_][A-Za-z0-9_$]*$/` (at most 255 characters),
- * emitted verbatim. Snowflake folds it to upper case.
+/** An unquoted identifier matching `/^[A-Za-z_][A-Za-z0-9_$]*$/` (at most 255 characters, no
+ * `$$`), emitted verbatim. Snowflake folds it to upper case.
  *
  * @public
  */

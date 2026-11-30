@@ -169,7 +169,7 @@ sql`SELECT * FROM IDENTIFIER(${name})`; // bind() sends the name as a bound valu
 ```
 
 - `identifier(name | names)` double-quotes each part (a literal `"` is doubled). It is case-sensitive and never splits on `.`. Unquoted names fold to upper case in Snowflake, so `identifier('t')` does not match a table created as `t`. Parts must be non-empty, free of NUL and at most 255 characters.
-- `bareIdentifier(name)` emits the name unquoted after validating `/^[A-Za-z_][A-Za-z0-9_$]*$/` (at most 255 characters).
+- `bareIdentifier(name)` emits the name unquoted after validating `/^[A-Za-z_][A-Za-z0-9_$]*$/` (at most 255 characters, no `$$`).
 - `IDENTIFIER(${name})` binds the name as a value; use it when the name comes from a variable and should resolve like an unquoted one.
 
 #### Variants
