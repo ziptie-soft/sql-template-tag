@@ -1,3 +1,9 @@
+## [1.1.1](https://github.com/ziptie-soft/sql-template-tag/compare/v1.1.0...v1.1.1) (2026-12-08)
+
+### 🛠 Fixes
+
+* **deps:** override cross-spawn and minimatch to patched versions ([1496e69](https://github.com/ziptie-soft/sql-template-tag/commit/1496e694036f01b31c87722cd9d0d78993236044))
+
 ## [1.1.0](https://github.com/ziptie-soft/sql-template-tag/compare/v1.0.0...v1.1.0) (2026-11-30)
 
 ### 🛠 Fixes
